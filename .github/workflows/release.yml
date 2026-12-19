@@ -1,0 +1,34 @@
+name: Package FridayPay
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate and build
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          grep -Fxq " * Version: $version" fridaypay.php
+          slug=fridaypay-woocommerce-gateway
+          mkdir "$slug"
+          cp Account.php api.php block.js fridaypay.php gateway.php updates.php VERSION "$slug/"
+          for file in "$slug"/*.php; do php -l "$file"; done
+          node --check "$slug/block.js"
+          zip -qr "$slug.zip" "$slug"
+          unzip -t "$slug.zip"
+          digest=$(sha256sum "$slug.zip" | cut -d' ' -f1)
+          printf '{"version":"%s","sha256":"%s"}\n' "$version" "$digest" > update.json
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes fridaypay-woocommerce-gateway.zip update.json
