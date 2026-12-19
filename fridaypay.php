@@ -3,7 +3,8 @@
  * Plugin Name: FridayPay WooCommerce Gateway
  * Description: Accept BDT payments through FridayPay hosted checkout.
  * Update URI: https://github.com/fridaydizital/fridaypay-woocommerce-gateway
- * Version: 2.1.0
+ * Version: 2.1.1
+ * Requires at least: 5.8
  * Author: Friday Dizital
  * Requires Plugins: woocommerce
  * Requires PHP: 7.4

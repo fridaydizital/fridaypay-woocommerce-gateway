@@ -12,6 +12,8 @@ final class FridayPayGitHubUpdates {
 
     public static function check($update, $plugin, $file) {
         if ($file !== plugin_basename(__DIR__.'/fridaypay.php')) return $update;
+        // Ignore other updaters sharing the GitHub hostname for this plugin.
+        $update = false;
         $response = wp_safe_remote_get(self::RELEASES.'/latest/download/update.json', [
             'timeout'=>10, 'redirection'=>5, 'limit_response_size'=>8192,
             'user-agent'=>'FridayPay-WooCommerce-Updater',
@@ -46,7 +48,8 @@ final class FridayPayGitHubUpdates {
         $path = $reply === false ? download_url($package, 60) : $reply;
         if (is_wp_error($path)) return $path;
         if (!is_string($path) || !is_file($path)) return $error;
-        if (hash_equals($digest, (string)hash_file('sha256', $path)) && self::validZip($path, $version)) return $path;
+        if (filesize($path) <= 5242880 && hash_equals($digest, (string)hash_file('sha256', $path))
+            && self::validZip($path, $version)) return $path;
         if ($reply === false) wp_delete_file($path);
         return $error;
     }
@@ -59,8 +62,13 @@ final class FridayPayGitHubUpdates {
             foreach (['fridaypay.php','gateway.php','Account.php','api.php','block.js','updates.php','VERSION'] as $name) {
                 if ($zip->locateName($prefix.$name) === false) return false;
             }
+            $seen = [];
+            $bytes = 0;
             for ($i=0; $i<$zip->numFiles; ++$i) {
                 $name = $zip->getNameIndex($i);
+                $bytes += $zip->statIndex($i)['size'];
+                if ($bytes > 10485760 || isset($seen[strtolower($name)])) return false;
+                $seen[strtolower($name)] = true;
                 if (strpos($name, $prefix) !== 0 || strpos($name, '..') !== false || strpos($name, '\\') !== false) return false;
                 if (substr($name, -4) === '.php') token_get_all($zip->getFromIndex($i), TOKEN_PARSE);
             }
@@ -74,5 +82,5 @@ final class FridayPayGitHubUpdates {
     }
 }
 
-add_filter('update_plugins_github.com', ['FridayPayGitHubUpdates','check'], 10, 3);
+add_filter('update_plugins_github.com', ['FridayPayGitHubUpdates','check'], 100, 3);
 add_filter('upgrader_pre_download', ['FridayPayGitHubUpdates','download'], 10, 4);
